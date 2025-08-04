@@ -1,0 +1,137 @@
+{% comment %} Please add this inn snippet folder {% endcomment %}
+
+
+{% comment %}
+  Renders a custom filter slider with 4 steps (None, Low, Medium, High)
+  
+  Accepts:
+  - filter_title: {String} Title for the filter (default: 'Intensity Level')
+  - metafield_key: {String} The metafield key to filter by (default: 'intensity')
+  - collection_handle: {String} Collection handle to determine if filter should show
+  - show_on_collections: {Array} Array of collection handles where filter should appear
+  
+  Usage:
+  {% render 'custom-filter', 
+    filter_title: 'Roast Level',
+    metafield_key: 'roast_level',
+    show_on_collections: 'coffee,espresso,beans' 
+  %}
+{% endcomment %}
+
+{%- liquid
+    assign filter_title = filter_title | default: 'Intensity Level'
+    assign metafield_key = metafield_key | default: 'intensity'
+    assign show_on_collections = show_on_collections | default: 'coffee,espresso,beans'
+    assign show_on_all_collections = show_on_all_collections | default: false
+    assign collections_array = show_on_collections | split: ','
+    
+    assign current_collection_handle = collection.handle | default: ''
+    assign should_show_filter = false
+    
+    # Check if should show on all collections or specific collections
+    if show_on_all_collections and current_collection_handle != ''
+      assign should_show_filter = true
+    else
+      # Check if current collection should show the filter
+      for collection_handle in collections_array
+        assign trimmed_handle = collection_handle | strip
+        if current_collection_handle == trimmed_handle
+          assign should_show_filter = true
+          break
+        endif
+      endfor
+    endif
+    
+    # Get current filter value from URL parameters
+    assign param_name = 'filter.v.option.' | append: metafield_key
+    assign current_filter_value = ''
+    assign current_step = 0
+    
+    if request.query[param_name]
+      assign current_filter_value = request.query[param_name]
+      case current_filter_value
+        when 'low'
+          assign current_step = 1
+        when 'medium'
+          assign current_step = 2
+        when 'high'
+          assign current_step = 3
+      endcase
+    endif
+  -%}
+  
+  {%- if should_show_filter -%}
+    <div class="custom-filter-wrapper">
+      {{ 'component-custom-filter.css' | asset_url | stylesheet_tag }}
+      <script src="{{ 'custom-filter.js' | asset_url }}" defer="defer"></script>
+      
+      <custom-filter 
+        class="custom-filter" 
+        data-param-name="{{ param_name }}"
+        data-metafield-key="{{ metafield_key }}"
+        data-collection-handle="{{ current_collection_handle }}"
+      >
+        <div class="custom-filter__header">
+          <h3 class="custom-filter__title">{{ filter_title }}</h3>
+        </div>
+        
+        <div class="custom-filter__slider-container">
+          {%- comment -%} Step markers {%- endcomment -%}
+          <div class="custom-filter__steps">
+            <div class="custom-filter__step"></div>
+            <div class="custom-filter__step"></div>
+            <div class="custom-filter__step"></div>
+            <div class="custom-filter__step"></div>
+          </div>
+          
+          {%- comment -%} Main slider {%- endcomment -%}
+          <input 
+            type="range" 
+            class="custom-filter__slider" 
+            min="0" 
+            max="3" 
+            step="1" 
+            value="{{ current_step }}"
+            aria-label="{{ filter_title }} slider"
+          >
+        </div>
+        
+        {%- comment -%} Step labels {%- endcomment -%}
+        <div class="custom-filter__labels">
+          <span class="custom-filter__label{% if current_step == 0 %} active{% endif %}">None</span>
+          <span class="custom-filter__label{% if current_step == 1 %} active{% endif %}">Low</span>
+          <span class="custom-filter__label{% if current_step == 2 %} active{% endif %}">Medium</span>
+          <span class="custom-filter__label{% if current_step == 3 %} active{% endif %}">High</span>
+        </div>
+        
+        {%- comment -%} Current value display {%- endcomment -%}
+        <div class="custom-filter__current-value">
+          {%- case current_step -%}
+            {%- when 0 -%}None
+            {%- when 1 -%}Low
+            {%- when 2 -%}Medium
+            {%- when 3 -%}High
+          {%- endcase -%}
+        </div>
+        
+        {%- comment -%} Reset button {%- endcomment -%}
+        {%- if current_step > 0 -%}
+          <button type="button" class="custom-filter__reset">
+            {{ 'products.facets.clear' | t | default: 'Clear' }}
+          </button>
+        {%- else -%}
+          <button type="button" class="custom-filter__reset hidden">
+            {{ 'products.facets.clear' | t | default: 'Clear' }}
+          </button>
+        {%- endif -%}
+      </custom-filter>
+    </div>
+  {%- endif -%}
+  
+  {%- comment -%} 
+    Debug info (remove in production)
+    Current collection: {{ current_collection_handle }}
+    Should show filter: {{ should_show_filter }}
+    Current filter value: {{ current_filter_value }}
+    Current step: {{ current_step }}
+  {%- endcomment -%} 
